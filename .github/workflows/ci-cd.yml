@@ -1,0 +1,78 @@
+name: CI/CD - Usine Ecole
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: none
+
+      - name: Regenerer le code depuis les modeles XMI
+        run: |
+          java -cp "lib/Saxon-HE-9.9.1.5.jar" net.sf.saxon.Transform \
+            -s:ecole_publique.xmi -xsl:generate.xsl outputDir=src/
+          java -cp "lib/Saxon-HE-9.9.1.5.jar" net.sf.saxon.Transform \
+            -s:ecole_privee.xmi -xsl:generate.xsl outputDir=src/
+          java -cp "lib/Saxon-HE-9.9.1.5.jar" net.sf.saxon.Transform \
+            -s:ecole_formation.xmi -xsl:generate.xsl outputDir=src/
+
+      - name: Compiler les sources et les tests
+        run: |
+          mkdir -p build/classes
+          javac -encoding UTF-8 -d build/classes \
+            $(find src tests -name "*.java")
+
+      - name: Executer les smoke tests
+        run: |
+          java -cp build/classes ecole.publique.SmokeTest
+          java -cp build/classes ecole.privee.SmokeTest
+          java -cp build/classes ecole.formation.SmokeTest
+
+      - name: Creer le package JAR
+        run: jar --create --file usine_ecole.jar -C build/classes .
+
+      - name: Conserver le JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: usine_ecole_${{ github.sha }}
+          path: usine_ecole.jar
+          if-no-files-found: error
+
+  cd:
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Telecharger le package
+        uses: actions/download-artifact@v4
+        with:
+          name: usine_ecole_${{ github.sha }}
+
+      - name: Publier une GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            usine_ecole.jar \
+            --title "Usine Ecole ${{ github.ref_name }}" \
+            --generate-notes
