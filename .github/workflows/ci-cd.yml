@@ -55,12 +55,18 @@ jobs:
           path: usine_ecole.jar
           if-no-files-found: error
 
-      - name: Conserver les sources Java generees
-        uses: actions/upload-artifact@v4
-        with:
-          name: sources_java_${{ github.sha }}
-          path: src/
-          if-no-files-found: error
+      - name: Ajouter les sources generees au depot
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/
+          if git diff --cached --quiet; then
+            echo "Aucune source generee a mettre a jour"
+          else
+            git commit -m "chore: regenerate Java sources"
+            git push
+          fi
 
   cd:
     needs: ci
