@@ -1,5 +1,7 @@
 package ecole.publique;
 
+import java.util.Date;
+
 /**
  * Fabrique de la ligne de produit "publique".
  * Generee automatiquement a partir du modele UML.
@@ -13,8 +15,16 @@ public final class EcolePubliqueFactory {
         return new Etudiant();
     }
 
-    public static Etudiant creerEtudiant(int id, String nom, String prenom) {
-        return new Etudiant(id, nom, prenom);
+    public static Etudiant creerEtudiant(int id, String nom, String prenom, String email) {
+        return new Etudiant(id, nom, prenom, email);
+    }
+
+    public static Professeur creerProfesseur() {
+        return new Professeur();
+    }
+
+    public static Professeur creerProfesseur(int id, String nom, String matiere) {
+        return new Professeur(id, nom, matiere);
     }
 
     public static Note creerNote() {
@@ -25,11 +35,11 @@ public final class EcolePubliqueFactory {
         return new Note(id, valeur);
     }
 
-    public static Professeur creerProfesseur() {
-        return new Professeur();
+    public static Email creerEmail() {
+        return new Email();
     }
 
-    public static Professeur creerProfesseur(int id, String nom, String matiere) {
-        return new Professeur(id, nom, matiere);
+    public static Email creerEmail(String objet) {
+        return new Email(objet);
     }
 }

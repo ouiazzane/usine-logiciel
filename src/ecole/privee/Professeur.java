@@ -11,7 +11,7 @@ public class Professeur {
     private int id;
     private String nom;
     private String matiere;
-    private Note note;
+    private List<Note> notes = new ArrayList<>();
 
     public Professeur() {
     }
@@ -46,21 +46,20 @@ public class Professeur {
         this.matiere = matiere;
     }
 
-    public Note getNote() {
-        return note;
+    public List<Note> getNotes() {
+        return Collections.unmodifiableList(notes);
     }
 
-    public void setNote(Note x) {
-        Note old = this.note;
-        if (old == x) {
-            return;
+    public void addNote(Note x) {
+        if (x != null && !notes.contains(x)) {
+            notes.add(x);
+            x.setProfesseur(this);
         }
-        this.note = x;
-        if (old != null) {
-            old.removeProfesseur(this);
-        }
-        if (x != null) {
-            x.addProfesseur(this);
+    }
+
+    public void removeNote(Note x) {
+        if (x != null && notes.remove(x)) {
+            x.setProfesseur(null);
         }
     }
 
@@ -70,17 +69,17 @@ public class Professeur {
 
     /** Contrainte OCL NomObligatoire : self.nom <> '' */
     public boolean verifierNomObligatoire() {
-        return (this.nom != null && !this.nom.isEmpty());
+        return (this.getNom() != null && !this.getNom().isEmpty());
     }
 
     /** Contrainte OCL MatiereObligatoire : self.matiere <> '' */
     public boolean verifierMatiereObligatoire() {
-        return (this.matiere != null && !this.matiere.isEmpty());
+        return (this.getMatiere() != null && !this.getMatiere().isEmpty());
     }
 
-    /** Contrainte OCL MatiereValide : Set{'Math', 'Informatique', 'Physique', 'Chimie'} ->includes(self.matiere) */
+    /** Contrainte OCL MatiereValide : Set{'Math','Informatique','Physique','Chimie'}->includes(self.matiere) */
     public boolean verifierMatiereValide() {
-        return java.util.Arrays.asList("Math", "Informatique", "Physique", "Chimie").contains(this.matiere);
+        return java.util.Arrays.asList("Math","Informatique","Physique","Chimie").contains(this.getMatiere());
     }
 
     /** Retourne la liste des contraintes violees (vide si l'objet est valide). */

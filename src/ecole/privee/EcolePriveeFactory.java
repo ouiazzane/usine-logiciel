@@ -15,16 +15,8 @@ public final class EcolePriveeFactory {
         return new Etudiant();
     }
 
-    public static Etudiant creerEtudiant(int id, String nom, String prenom) {
-        return new Etudiant(id, nom, prenom);
-    }
-
-    public static Note creerNote() {
-        return new Note();
-    }
-
-    public static Note creerNote(int id, float valeur) {
-        return new Note(id, valeur);
+    public static Etudiant creerEtudiant(int id, String nom, String prenom, String email, String telephone) {
+        return new Etudiant(id, nom, prenom, email, telephone);
     }
 
     public static Professeur creerProfesseur() {
@@ -35,11 +27,39 @@ public final class EcolePriveeFactory {
         return new Professeur(id, nom, matiere);
     }
 
-    public static Paiment creerPaiment() {
-        return new Paiment();
+    public static Note creerNote() {
+        return new Note();
     }
 
-    public static Paiment creerPaiment(int id, float montant, Date date) {
-        return new Paiment(id, montant, date);
+    public static Note creerNote(int id, float valeur) {
+        return new Note(id, valeur);
+    }
+
+    public static Paiement creerPaiement() {
+        return new Paiement();
+    }
+
+    public static Paiement creerPaiement(int id, String numero, float montant, Date date) {
+        return new Paiement(id, numero, montant, date);
+    }
+
+    public static CarteBancaire creerCarteBancaire() {
+        return new CarteBancaire();
+    }
+
+    public static CarteBancaire creerCarteBancaire(String numeroCarte, String titulaire, Date dateExpiration) {
+        return new CarteBancaire(numeroCarte, titulaire, dateExpiration);
+    }
+
+    public static Email creerEmail() {
+        return new Email();
+    }
+
+    public static Email creerEmail(String objet) {
+        return new Email(objet);
+    }
+
+    public static SMS creerSMS() {
+        return new SMS();
     }
 }

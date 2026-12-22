@@ -11,7 +11,7 @@ public class Note {
     private int id;
     private float valeur;
     private Etudiant etudiant;
-    private List<Professeur> professeurs = new ArrayList<>();
+    private Professeur professeur;
 
     public Note() {
     }
@@ -55,20 +55,21 @@ public class Note {
         }
     }
 
-    public List<Professeur> getProfesseurs() {
-        return Collections.unmodifiableList(professeurs);
+    public Professeur getProfesseur() {
+        return professeur;
     }
 
-    public void addProfesseur(Professeur x) {
-        if (x != null && !professeurs.contains(x)) {
-            professeurs.add(x);
-            x.setNote(this);
+    public void setProfesseur(Professeur x) {
+        Professeur old = this.professeur;
+        if (old == x) {
+            return;
         }
-    }
-
-    public void removeProfesseur(Professeur x) {
-        if (x != null && professeurs.remove(x)) {
-            x.setNote(null);
+        this.professeur = x;
+        if (old != null) {
+            old.removeNote(this);
+        }
+        if (x != null) {
+            x.addNote(this);
         }
     }
 
@@ -78,17 +79,17 @@ public class Note {
 
     /** Contrainte OCL NotePositive : self.valeur >= 0 */
     public boolean verifierNotePositive() {
-        return this.valeur >= 0;
+        return this.getValeur() >= 0;
     }
 
     /** Contrainte OCL NoteMaximale : self.valeur <= 20 */
     public boolean verifierNoteMaximale() {
-        return this.valeur <= 20;
+        return this.getValeur() <= 20;
     }
 
     /** Contrainte OCL NoteValide : self.valeur >= 0 and self.valeur <= 20 */
     public boolean verifierNoteValide() {
-        return this.valeur >= 0 && this.valeur <= 20;
+        return this.getValeur() >= 0 && this.getValeur() <= 20;
     }
 
     /** Retourne la liste des contraintes violees (vide si l'objet est valide). */
