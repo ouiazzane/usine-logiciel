@@ -24,6 +24,8 @@ jobs:
 
       - name: Regenerer le code depuis les modeles XMI
         run: |
+          rm -rf src
+          mkdir -p src
           java -cp "lib/Saxon-HE-9.9.1.5.jar" net.sf.saxon.Transform \
             -s:ecole_publique.xmi -xsl:generate.xsl outputDir=src/
           java -cp "lib/Saxon-HE-9.9.1.5.jar" net.sf.saxon.Transform \

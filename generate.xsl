@@ -106,6 +106,12 @@
     <xsl:sequence select="concat(f:uncap($className), if ($many) then 's' else '')"/>
   </xsl:function>
 
+  <!-- La classe et toutes ses classes meres -->
+  <xsl:function name="f:lineage" as="element()*">
+    <xsl:param name="c" as="element()"/>
+    <xsl:sequence select="$c, for $g in $c/generalization return f:lineage(key('byId', string($g/@general), root($c)))"/>
+  </xsl:function>
+
   <!-- ========== Traduction OCL -> Java (sous-ensemble usuel) ========== -->
   <xsl:function name="f:ocl2java" as="xs:string">
     <xsl:param name="ocl" as="xs:string"/>
@@ -118,7 +124,7 @@
                         'java.util.Arrays.asList($1).contains($2)')"/>
     <!-- self.x <> '' -->
     <xsl:variable name="s3"
-        select="replace($s2, '(self\.\w+)\s*&lt;&gt;\s*&quot;&quot;', '($1 != null &amp;&amp; !$1.isEmpty())')"/>
+        select="replace($s2, '(self(\.\w+)+)\s*&lt;&gt;\s*&quot;&quot;', '($1 != null &amp;&amp; !$1.isEmpty())')"/>
     <!-- a <> b -->
     <xsl:variable name="s4"
         select="replace($s3, '(self\.\w+|&quot;[^&quot;]*&quot;)\s*&lt;&gt;\s*(self\.\w+|&quot;[^&quot;]*&quot;)',
@@ -131,7 +137,16 @@
     <xsl:variable name="s8" select="replace($s7, '\s+or\s+', ' || ')"/>
     <xsl:variable name="s9" select="replace($s8, '(^|[\s(])not\s+', '$1!')"/>
     <xsl:variable name="s10" select="replace($s9, '(\s)=(\s)', '$1==$2')"/>
-    <xsl:sequence select="replace($s10, 'self\.', 'this.')"/>
+    <xsl:variable name="s11" as="xs:string*">
+      <xsl:analyze-string select="replace($s10, '\.size\(\)', '.length()')" regex="self(\.\w+(\(\))?)+">
+        <xsl:matching-substring>
+          <xsl:sequence select="string-join(('this', for $p in tokenize(substring-after(., 'self.'), '\.')
+              return if (ends-with($p, '()')) then $p else concat('get', f:cap($p), '()')), '.')"/>
+        </xsl:matching-substring>
+        <xsl:non-matching-substring><xsl:sequence select="."/></xsl:non-matching-substring>
+      </xsl:analyze-string>
+    </xsl:variable>
+    <xsl:sequence select="string-join($s11, '')"/>
   </xsl:function>
 
   <!-- Attributs references par self.xxx dans une expression OCL -->
@@ -142,7 +157,7 @@
 
   <!-- ===================== Point d'entree ===================== -->
   <xsl:template match="/">
-    <xsl:variable name="classes" select="xmi:XMI/uml:Model/ownedMember[@xmi:type='uml:Class']"/>
+    <xsl:variable name="classes" select="xmi:XMI/*:Model/*[self::ownedMember or self::packagedElement][@xmi:type='uml:Class']"/>
 
     <xsl:message>[usine-ecole] ligne de produit : <xsl:value-of select="$categorie"/>
       | package : <xsl:value-of select="$package"/>
@@ -162,19 +177,30 @@
   </xsl:template>
 
   <!-- ===================== Classe Java ===================== -->
-  <xsl:template match="ownedMember[@xmi:type='uml:Class']" mode="java-class">
+  <xsl:template match="ownedMember[@xmi:type='uml:Class'] | packagedElement[@xmi:type='uml:Class']" mode="java-class">
     <xsl:variable name="c" select="."/>
     <xsl:variable name="cid" select="string(@xmi:id)"/>
     <xsl:variable name="attrs" select="ownedAttribute[@xmi:type='uml:Property']"/>
+    <xsl:variable name="parent" select="if (generalization) then key('byId', string(generalization[1]/@general)) else ()"/>
+    <xsl:variable name="known" as="xs:string*">
+      <xsl:for-each select="f:lineage($c)">
+        <xsl:variable name="id" select="string(@xmi:id)"/>
+        <xsl:sequence select="for $a in ownedAttribute return string($a/@name)"/>
+        <xsl:for-each select="/xmi:XMI/*:Model/*[@xmi:type='uml:Association'][ownedEnd/@type = $id]">
+          <xsl:variable name="o" select="(ownedEnd[@type != $id], ownedEnd[2])[1]"/>
+          <xsl:sequence select="f:fieldName(string(key('byId', $o/@type)/@name), f:many($o))"/>
+        </xsl:for-each>
+      </xsl:for-each>
+    </xsl:variable>
 
     <!-- Associations dont cette classe est une extremite -->
     <xsl:variable name="assocs"
-        select="/xmi:XMI/uml:Model/ownedMember[@xmi:type='uml:Association'][ownedEnd/@type = $cid]"/>
+        select="/xmi:XMI/*:Model/*[self::ownedMember or self::packagedElement][@xmi:type='uml:Association'][ownedEnd/@type = $cid]"/>
 
     <!-- Contraintes OCL (commentaires relies a la classe ou a l'un de ses attributs) -->
     <xsl:variable name="ownIds" select="($cid, $attrs/@xmi:id)"/>
     <xsl:variable name="links"
-        select="/xmi:XMI/uml:Model/ownedMember[@xmi:type='uml:Constraint'][@from = $ownIds or @to = $ownIds]"/>
+        select="/xmi:XMI/*:Model/*[self::ownedMember or self::packagedElement][@xmi:type='uml:Constraint'][@from = $ownIds or @to = $ownIds]"/>
     <xsl:variable name="comments"
         select="for $k in $links return
                 (key('byId', ($k/@from, $k/@to))[@xmi:type='uml:Comment'])[1]"/>
@@ -188,7 +214,10 @@
     <xsl:value-of select="$categorie"/><xsl:text>).
  * Ne pas modifier : regenerer avec generate.xsl.
  */
-public class </xsl:text><xsl:value-of select="@name"/><xsl:text> {
+public </xsl:text><xsl:if test="@isAbstract = 'true'"><xsl:text>abstract </xsl:text></xsl:if>
+    <xsl:text>class </xsl:text><xsl:value-of select="@name"/>
+    <xsl:if test="$parent"><xsl:text> extends </xsl:text><xsl:value-of select="$parent/@name"/></xsl:if>
+    <xsl:text> {
 
 </xsl:text>
 
@@ -353,6 +382,9 @@ public class </xsl:text><xsl:value-of select="@name"/><xsl:text> {
 
     <!-- ========== Contraintes OCL ========== -->
     <xsl:variable name="constraints" as="element(constraint)*">
+      <xsl:for-each select="ownedRule">
+        <constraint name="{@name}" ocl="{normalize-space(specification/body)}"/>
+      </xsl:for-each>
       <xsl:for-each select="$comments">
         <xsl:for-each select="tokenize(string(@body), '\n\s*\n')">
           <xsl:variable name="blk" select="normalize-space(.)"/>
@@ -367,7 +399,7 @@ public class </xsl:text><xsl:value-of select="@name"/><xsl:text> {
     <xsl:for-each select="$constraints">
       <xsl:variable name="ocl" select="string(@ocl)"/>
       <xsl:variable name="unknown"
-          select="f:ocl-attrs($ocl)[not(. = $attrs/@name)]"/>
+          select="f:ocl-attrs($ocl)[not(. = $known)]"/>
       <xsl:if test="exists($unknown)">
         <xsl:message>[usine-ecole] contrainte OCL <xsl:value-of select="@name"/> non traduite pour <xsl:value-of select="$c/@name"/> : attribut(s) absent(s) <xsl:value-of select="string-join($unknown, ', ')"/></xsl:message>
       </xsl:if>
@@ -386,8 +418,15 @@ public class </xsl:text><xsl:value-of select="@name"/><xsl:text> {
 </xsl:text>
         </xsl:when>
         <xsl:otherwise>
+          <xsl:variable name="nav" select="matches($ocl, 'self\.\w+\.(paiement|etudiant|email|montant)')"/>
+          <xsl:if test="$nav"><xsl:text>        try {
+    </xsl:text></xsl:if>
           <xsl:text>        return </xsl:text><xsl:value-of select="f:ocl2java($ocl)"/><xsl:text>;
 </xsl:text>
+          <xsl:if test="$nav"><xsl:text>        } catch (NullPointerException e) {
+            return false;
+        }
+</xsl:text></xsl:if>
         </xsl:otherwise>
       </xsl:choose>
       <xsl:text>    }
@@ -400,8 +439,10 @@ public class </xsl:text><xsl:value-of select="@name"/><xsl:text> {
     public List&lt;String&gt; validate() {
         List&lt;String&gt; errors = new ArrayList&lt;&gt;();
 </xsl:text>
+    <xsl:if test="$parent"><xsl:text>        errors.addAll(super.validate());
+</xsl:text></xsl:if>
     <xsl:for-each select="$constraints">
-      <xsl:if test="empty(f:ocl-attrs(string(@ocl))[not(. = $attrs/@name)])">
+      <xsl:if test="empty(f:ocl-attrs(string(@ocl))[not(. = $known)])">
         <xsl:text>        if (!verifier</xsl:text><xsl:value-of select="@name"/>
         <xsl:text>()) {
             errors.add("</xsl:text><xsl:value-of select="@name"/><xsl:text>");
@@ -453,7 +494,7 @@ public final class </xsl:text><xsl:value-of select="$factoryBase"/><xsl:text>Fac
     private </xsl:text><xsl:value-of select="$factoryBase"/><xsl:text>Factory() {
     }
 </xsl:text>
-    <xsl:for-each select="$classes">
+    <xsl:for-each select="$classes[not(@isAbstract = 'true')]">
       <xsl:variable name="attrs" select="ownedAttribute[@xmi:type='uml:Property']"/>
       <xsl:text>
     public static </xsl:text><xsl:value-of select="@name"/><xsl:text> creer</xsl:text>
